@@ -1,0 +1,196 @@
+#!/bin/bash
+sudo apt update
+sudo apt install -y software-properties-common glslang-tools
+wget -qO- https://packages.lunarg.com/lunarg-signing-key-pub.asc | sudo tee /etc/apt/trusted.gpg.d/lunarg.asc
+sudo wget -qO /etc/apt/sources.list.d/lunarg-vulkan-noble.list https://packages.lunarg.com/vulkan/lunarg-vulkan-noble.list
+sudo apt update
+sudo apt autoremove --purge -y libshaderc-dev
+sudo apt install -y shaderc vulkan-headers libvulkan-dev spirv-headers glslang-tools glslang-dev
+sudo apt install -y libiec61883-dev libavc1394-dev libraw1394-dev
+
+# 1. Herramientas de compilación y ensambladores amd64
+sudo apt install -y autoconf automake build-essential cmake git libtool pkg-config meson ninja-build nasm yasm texinfo wget curl ca-certificates
+
+# 2. Códecs de video
+sudo apt install -y libx264-dev libx265-dev libnuma-dev libvpx-dev libaom-dev libaom-dev libdav1d-dev libsvtav1enc-dev libtheora-dev libxvidcore-dev libopenh264-dev libopenjp2-7-dev libwebp-dev libjxl-dev libsnappy-dev
+
+# 3. Códecs de audio y voz
+sudo apt install -y libfdk-aac-dev libmp3lame-dev libopus-dev libvorbis-dev libspeex-dev libtwolame-dev libopencore-amrnb-dev libopencore-amrwb-dev libvo-amrwbenc-dev libcodec2-dev libgsm1-dev libshine-dev libsoxr-dev librubberband-dev libbs2b-dev libmysofa-dev libopenmpt-dev libgme-dev libmodplug-dev libchromaprint-dev liblilv-dev ladspa-sdk
+
+# 4. Subtítulos, tipografía, filtros e imagen
+sudo apt install -y libass-dev libfreetype6-dev libfribidi-dev libharfbuzz-dev libfontconfig1-dev libbluray-dev libdvdnav-dev libdvdread-dev libvidstab-dev libzimg-dev libzvbi-dev libcaca-dev librsvg2-dev libtesseract-dev libleptonica-dev liblensfun-dev libplacebo-dev libaribb24-dev libcdio-paranoia-dev
+
+# 5. Red, streaming, criptografía y dispositivos de E/S
+sudo apt install -y libssl-dev libgmp-dev libsrt-openssl-dev librist-dev librtmp-dev libssh-dev libsmbclient-dev libzmq3-dev libxml2-dev libsdl2-dev libasound2-dev libpulse-dev libjack-jackd2-dev libv4l-dev libdc1394-dev libiec61883-dev libraw1394-dev libxcb1-dev libxcb-shm0-dev libxcb-xfixes0-dev libxcb-shape0-dev libx11-dev libxext-dev libxfixes-dev libxv-dev
+
+# 6. Aceleración por hardware genérica (VA-API, VDPAU, OpenCL, Vulkan, Intel VPL)
+sudo apt install -y libva-dev libvdpau-dev libdrm-dev ocl-icd-opencl-dev opencl-headers libvulkan-dev libvpl-dev
+
+sudo apt install -y meson ninja-build python3-jinja2 python3-mako liblcms2-dev libxxhash-dev libunwind-dev
+sudo apt install -f -y
+sudo dpkg --configure -a
+sudo apt-mark manual shaderc vulkan-headers libvulkan-dev spirv-headers glslang-tools glslang-dev
+sudo apt autoremove --purge -y
+pkg-config --modversion vulkan
+glslc --version
+
+mkdir -p ~/.sources/ffmpeg_src
+cd ~/.sources/ffmpeg_src
+git clone --recursive https://code.videolan.org/videolan/libplacebo.git
+cd libplacebo
+meson setup build --prefix=/usr/local --buildtype=release -Dvulkan=enabled -Dshaderc=enabled -Dlcms=enabled -Ddemos=false -Dtests=false
+ninja -C build
+sudo ninja -C build install
+pkg-config --modversion libplacebo
+
+cd ~/.sources/ffmpeg_src
+git clone --depth 1 https://github.com/Netflix/vmaf.git
+cd vmaf/libvmaf
+meson setup build --prefix=/usr/local --buildtype=release -Denable_tests=false -Denable_docs=false
+ninja -C build
+sudo ninja -C build install
+
+cd ~/.sources/ffmpeg_src
+git clone --depth 1 https://github.com/google/liblc3.git
+cd liblc3
+meson setup build --prefix=/usr/local --buildtype=release
+ninja -C build
+sudo ninja -C build install
+
+cd ~/.sources/ffmpeg_src
+git clone --depth 1 https://github.com/fraunhoferhhi/vvenc.git
+cd vvenc
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DBUILD_SHARED_LIBS=ON
+cmake --build build -j"$(nproc)"
+sudo cmake --install build
+
+cd ~/.sources/ffmpeg_src
+git clone --depth 1 https://github.com/lensfun/lensfun.git
+cd lensfun
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DBUILD_TESTS=OFF -DBUILD_DOC=OFF
+cmake --build build -j"$(nproc)"
+sudo cmake --install build
+
+sudo ldconfig
+export PKG_CONFIG_PATH="/usr/local/lib/x86_64-linux-gnu/pkgconfig:/usr/local/lib/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig"
+
+cd ~/.sources/ffmpeg_src
+git clone https://git.ffmpeg.org/ffmpeg.git ffmpeg
+cd ffmpeg
+# Opcional: listar ramas estables y cambiar a la más reciente
+git branch -a | grep release/
+git checkout release/9.1
+make distclean 2>/dev/null || true
+
+./configure \
+  --prefix=/usr/local \
+  --extra-cflags="-O3 -march=native" \
+  --extra-ldflags="-Wl,-rpath,/usr/local/lib:/usr/local/lib/x86_64-linux-gnu" \
+  --enable-gpl \
+  --enable-version3 \
+  --enable-nonfree \
+  --enable-shared \
+  --enable-pic \
+  --enable-pthreads \
+  --enable-openssl \
+  --enable-gmp \
+  --enable-lcms2 \
+  --enable-libx264 \
+  --enable-libx265 \
+  --enable-libvpx \
+  --enable-libaom \
+  --enable-libdav1d \
+  --enable-libsvtav1 \
+  --enable-libtheora \
+  --enable-libxvid \
+  --enable-libopenh264 \
+  --enable-libopenjpeg \
+  --enable-libwebp \
+  --enable-libjxl \
+  --enable-libkvazaar \
+  --enable-libsnappy \
+  --enable-libvvenc \
+  --enable-libfdk-aac \
+  --enable-libmp3lame \
+  --enable-libopus \
+  --enable-libvorbis \
+  --enable-libspeex \
+  --enable-libtwolame \
+  --enable-liblc3 \
+  --enable-libopencore-amrnb \
+  --enable-libopencore-amrwb \
+  --enable-libvo-amrwbenc \
+  --enable-libcodec2 \
+  --enable-libgsm \
+  --enable-libshine \
+  --enable-libsoxr \
+  --enable-librubberband \
+  --enable-libbs2b \
+  --enable-libmysofa \
+  --enable-libopenmpt \
+  --enable-libgme \
+  --enable-libmodplug \
+  --enable-chromaprint \
+  --enable-ladspa \
+  --enable-lv2 \
+  --enable-libass \
+  --enable-libfreetype \
+  --enable-libfribidi \
+  --enable-libharfbuzz \
+  --enable-libfontconfig \
+  --enable-libbluray \
+  --enable-libdvdnav \
+  --enable-libdvdread \
+  --enable-libvidstab \
+  --enable-libvmaf \
+  --enable-libzimg \
+  --enable-libzvbi \
+  --enable-libcaca \
+  --enable-librsvg \
+  --enable-libtesseract \
+  --enable-liblensfun \
+  --enable-libplacebo \
+  --enable-libaribb24 \
+  --enable-libcdio \
+  --enable-libsrt \
+  --enable-librist \
+  --enable-librtmp \
+  --enable-libssh \
+  --enable-libsmbclient \
+  --enable-libzmq \
+  --enable-libxml2 \
+  --enable-sdl2 \
+  --enable-libpulse \
+  --enable-libjack \
+  --enable-libv4l2 \
+  --enable-libdc1394 \
+  --enable-libiec61883 \
+  --enable-libxcb \
+  --enable-libxcb-shm \
+  --enable-libxcb-xfixes \
+  --enable-libxcb-shape \
+  --enable-vaapi \
+  --enable-vdpau \
+  --enable-libdrm \
+  --enable-opencl \
+  --enable-vulkan \
+  --enable-libvpl
+
+make -j"$(nproc)" all
+sudo make install
+sudo ldconfig
+hash -r
+
+ldd "$(which ffmpeg)" | grep "not found" || echo "Todas las librerías OK"
+
+ffmpeg -hide_banner -hwaccels | grep vulkan
+ffmpeg -hide_banner -filters | grep -E "libplacebo|vulkan|vmaf"
+ffmpeg -hide_banner -encoders | grep -E "x264|x265|svtav1|aom|vvenc|kvazaar|fdk_aac|lc3|vulkan"
+
+# Realizando tests
+# 1. Especificando format=nv12 en toda la cadena Vulkan
+ffmpeg -hide_banner -f lavfi -i testsrc=duration=1:size=1280x720:rate=30 -init_hw_device vulkan=vk:0 -filter_hw_device vk -vf "format=nv12,hwupload,libplacebo=w=640:h=360:format=nv12,hwdownload,format=nv12" -f null -
+
+# 2. Dejando que libplacebo maneje la subida/bajada y conversión a yuv420p directamente
+ffmpeg -hide_banner -f lavfi -i testsrc=duration=1:size=1280x720:rate=30 -init_hw_device vulkan=vk:0 -filter_hw_device vk -vf "libplacebo=w=640:h=360:format=yuv420p" -f null -
+

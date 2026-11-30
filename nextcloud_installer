@@ -47,9 +47,9 @@ sudo usermod -a -G redis www-data
 sudo mariadb -e "CREATE DATABASE IF NOT EXISTS nextcloud; CREATE USER IF NOT EXISTS 'nextcloud'@'localhost' IDENTIFIED BY '"$DB_PSWD"'; GRANT ALL PRIVILEGES ON nextcloud.* TO 'nextcloud'@'localhost'; FLUSH PRIVILEGES"
 
 # Fix issues on php
-sudo sed 's|upload_max_filesize = 2M|upload_max_filesize = 512M|;s|memory_limit = 128M|memory_limit = 1024M|;s|;opcache.interned_strings_buffer=8|opcache.interned_strings_buffer = 64|' -i /etc/php/8.5/apache2/php.ini
-sudo sed 's|upload_max_filesize = 2M|upload_max_filesize = 512M|;s|memory_limit = 128M|memory_limit = 1024M|;s|;opcache.interned_strings_buffer=8|opcache.interned_strings_buffer = 64|' -i /etc/php/8.5/fpm/php.ini
-sudo sed 's|;opcache.interned_strings_buffer=8|opcache.interned_strings_buffer = 64|' -i /etc/php/8.5/cli/php.ini
+sudo sed 's|upload_max_filesize = 2M|upload_max_filesize = 512M|;s|memory_limit = 128M|memory_limit = 1024M|;s|;opcache.interned_strings_buffer=8|opcache.interned_strings_buffer = 64|;s|;opcache.memory_consumption=128|opcache.memory_consumption=512|' -i /etc/php/8.5/apache2/php.ini
+sudo sed 's|upload_max_filesize = 2M|upload_max_filesize = 512M|;s|memory_limit = 128M|memory_limit = 1024M|;s|;opcache.interned_strings_buffer=8|opcache.interned_strings_buffer = 64|;s|;opcache.memory_consumption=128|opcache.memory_consumption=512|' -i /etc/php/8.5/fpm/php.ini
+sudo sed 's|;opcache.interned_strings_buffer=8|opcache.interned_strings_buffer = 64|;s|;opcache.memory_consumption=128|opcache.memory_consumption=512|' -i /etc/php/8.5/cli/php.ini
 sudo tee /etc/php/8.5/cli/conf.d/20-apcu.ini << EOF > /dev/null
 apc.enable_cli=1
 extension=apcu.so

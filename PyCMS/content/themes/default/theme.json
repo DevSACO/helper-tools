@@ -1,0 +1,10 @@
+{
+    "name": "Default",
+    "version": "1.0.0",
+    "author": "PyCMS",
+    "description": "Tema base global de PyCMS.",
+    "styles": {
+        "external": [],
+        "internal": []
+    }
+}
