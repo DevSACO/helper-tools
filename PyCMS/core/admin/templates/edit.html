@@ -68,8 +68,7 @@
     <!-- Diagnóstico visible en caso de error de carga -->
     <div id="editor-error" class="editor-error"></div>
 
-    <form id="post-form"
-          method="POST"
+    <form id="builder-form" method="POST"
           action="{{ '/admin/post-edit/' ~ post.id if post else '/admin/post-create' }}">
 
         <div class="form-row">

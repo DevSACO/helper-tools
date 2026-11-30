@@ -112,47 +112,51 @@ async def save_new_post(
     return RedirectResponse(url=f"/{slug}", status_code=303)
 
 @admin_router.get("/post-edit/{post_id}", response_class=HTMLResponse)
-async def edit_post_form(request: Request, post_id: int = Path(...)) -> HTMLResponse:
-    """Carga el formulario pre-llenado con los datos del post."""
-    post = await get_post_by_id(post_id)
-
-    # Usando Pattern Matching para validar y extraer
-    match post:
-        case None:
-            raise HTTPException(status_code=404, detail="El post no existe en la base de datos.")
-        case valid_post:
-            return admin_templates.TemplateResponse(
-                request=request,
-                name="edit.html",
-                context={"post": valid_post}
-            )
-
-@admin_router.get("/post-edit/{post_id}", response_class=HTMLResponse)
 async def edit_post_form(
     request: Request,
     post_id: int = Path(...),
     mode: str | None = Query(default=None),
 ) -> HTMLResponse:
-    """Abre Editor.js para posts o el Constructor Visual para páginas."""
     post = await get_post_by_id(post_id)
-    match post:
-        case None:
-            raise HTTPException(status_code=404, detail="El contenido no existe.")
-        case valid_post:
-            # Permite forzar ?mode=builder o ?mode=editor; si no, usa el tipo de post
-            match mode:
-                case "builder":
-                    template_name = EDITOR_TEMPLATES["page"]
-                case "editor":
-                    template_name = EDITOR_TEMPLATES["post"]
-                case _:
-                    template_name = EDITOR_TEMPLATES.get(valid_post.post_type, "edit.html")
+    if post is None:
+        raise HTTPException(status_code=404, detail="El contenido no existe.")
 
-            return admin_templates.TemplateResponse(
-                request=request,
-                name=template_name,
-                context={"post": valid_post},
-            )
+    # Soporta tanto objeto SQLAlchemy como dict
+    post_type = post.get("post_type") if isinstance(post, dict) else post.post_type
+
+    match mode:
+        case "builder":
+            template_name = "page_builder.html"
+        case "editor":
+            template_name = "edit.html"
+        case _:
+            template_name = "page_builder.html" if post_type == "page" else "edit.html"
+
+    return admin_templates.TemplateResponse(
+        request=request,
+        name=template_name,
+        context={"post": post},
+    )
+
+# core/admin.py
+@admin_router.post("/post-edit/{post_id}")
+async def handle_edit_post(
+    request: Request,
+    post_id: int = Path(...),
+    title: str = Form(...),
+    slug: str = Form(...),
+    content: str = Form(""),
+    post_type: str = Form(...),
+    blocks_json: str = Form("{}"),
+) -> RedirectResponse:
+    clean_slug = normalize_slug(slug)
+    success = await update_post(post_id, title, clean_slug, content, post_type, blocks_json)
+    if not success:
+        raise HTTPException(status_code=404, detail="Error al actualizar. Contenido no encontrado.")
+
+    # Obligatorio status_code=303 para que el navegador cambie de POST a GET
+    return RedirectResponse(url="/admin/posts", status_code=303)
+
 
 @admin_router.post("/post-delete/{post_id}")
 async def handle_delete_post(post_id: int = Path(...)) -> RedirectResponse:

@@ -4,6 +4,7 @@ import asyncio
 from datetime import datetime
 from typing import Any
 from sqlalchemy import select
+from sqlalchemy.orm.attributes import flag_modified
 from core.db import AsyncSessionLocal
 from core.models import Post
 from core.cache import CacheManager, redis_client
@@ -90,23 +91,31 @@ async def update_post(post_id: int, title: str, slug: str, content: str, post_ty
         if not post: return False
 
         old_slug = post.slug
-        post.title, post.slug, post.content, post.post_type = title, slug, content, post_type
+        post.title = title
+        post.slug = slug
+        post.content = content
+        post.post_type = post_type
 
         try:
-            blocks_data = json.loads(blocks_json) if blocks_json else {}
+            parsed_blocks = json.loads(blocks_json) if blocks_json else {}
         except json.JSONDecodeError:
-            blocks_data = {}
+            parsed_blocks = {}
 
-        meta_copy = dict(post.meta) if post.meta else {}
-        meta_copy["blocks"] = blocks_data
-        post.meta = meta_copy 
+        new_meta = dict(post.meta) if isinstance(post.meta, dict) else {}
+        new_meta["blocks"] = parsed_blocks
+        post.meta = new_meta
+        flag_modified(post, "meta")
 
         await session.commit()
+
+        keys_to_delete = {f"post:{old_slug}", f"post:{slug}"}
+        await redis_client.delete(*keys_to_delete)
+        return True
 
     # 🚀 OPTIMIZACIÓN: Limpieza concurrente en Redis
     async with asyncio.TaskGroup() as tg:
         tg.create_task(redis_client.delete(f"cms:post:{old_slug}"))
-        if old_slug != slug: 
+        if old_slug != slug:
             tg.create_task(redis_client.delete(f"cms:post:{slug}"))
         tg.create_task(redis_client.delete("cms:posts:recent:10"))
 
@@ -118,9 +127,12 @@ async def delete_post(post_id: int) -> bool:
         post = await session.get(Post, post_id)
         if not post: return False
 
-        slug = post.slug
+        old_slug = post.slug
         await session.delete(post)
         await session.commit()
+
+    await redis_client.delete(f"post:{old_slug}")
+    return True
 
     # 🚀 OPTIMIZACIÓN: Limpieza concurrente en Redis
     async with asyncio.TaskGroup() as tg:

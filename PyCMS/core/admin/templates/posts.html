@@ -1,44 +1,82 @@
 {% extends "base.html" %}
 
-{% block title %}Entradas | PyCMS Admin{% endblock %}
-
 {% block content %}
-<div class="wrap">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-        <h1>Entradas</h1>
-        <a href="/admin/post-create" class="btn btn-primary">Añadir nueva</a>
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+    <h2>Entradas y Páginas</h2>
+    <div style="display: flex; gap: 10px;">
+        <a href="/admin/post-create" style="background: #2271b1; color: white; padding: 8px 14px; text-decoration: none; border-radius: 4px; font-size: 14px;">
+            + Nueva entrada (Editor.js)
+        </a>
+        <a href="/admin/page-builder" style="background: #4f46e5; color: white; padding: 8px 14px; text-decoration: none; border-radius: 4px; font-size: 14px;">
+            + Nueva página (Builder)
+        </a>
     </div>
-
-    <table>
-        <thead>
-            <tr>
-                <th>Título</th>
-                <th>Slug</th>
-                <th>Tipo</th>
-                <th>Fecha</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for post in posts %}
-            <tr>
-                <td>
-                    <strong>{{ post.title }}</strong>
-                    <div style="font-size: 13px; margin-top: 5px;">
-                        <a href="/admin/post-edit/{{ post.id }}" style="color: #2271b1; text-decoration: none;">Editar</a> | 
-                        <a href="/{{ post.slug }}" target="_blank" style="color: #007017; text-decoration: none;">Ver</a> | 
-                        <form method="POST" action="/admin/post-delete/{{ post.id }}" style="display:inline;" onsubmit="return confirm('¿Borrar permanente?');">
-                            <button type="submit" style="background:none; border:none; color:#d63638; cursor:pointer; text-decoration:underline; padding:0;">Borrar</button>
-                        </form>
-                    </div>
-                </td>
-                <td>/{{ post.slug }}</td>
-                <td>{{ post.post_type }}</td>
-                <td>{{ post.created_at[:10] }}</td>
-            </tr>
-            {% else %}
-            <tr><td colspan="4">No hay entradas publicadas.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
 </div>
+
+<table style="width: 100%; border-collapse: collapse; background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+    <thead>
+        <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; text-align: left;">
+            <th style="padding: 12px;">Título</th>
+            <th style="padding: 12px;">Tipo</th>
+            <th style="padding: 12px;">Slug</th>
+            <th style="padding: 12px; text-align: right;">Acciones</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for post in posts %}
+        <tr style="border-bottom: 1px solid #e2e8f0;">
+            <td style="padding: 12px; font-weight: 600;">
+                <a href="/{{ post.slug }}" target="_blank" style="color: #0f172a; text-decoration: none;">
+                    {{ post.title }} ↗
+                </a>
+            </td>
+            <td style="padding: 12px;">
+                {% if post.post_type == 'page' %}
+                    <span style="background: #e0e7ff; color: #3730a3; padding: 3px 8px; border-radius: 99px; font-size: 12px; font-weight: 600;">
+                        Página (Builder)
+                    </span>
+                {% else %}
+                    <span style="background: #dcfce7; color: #166534; padding: 3px 8px; border-radius: 99px; font-size: 12px; font-weight: 600;">
+                        Entrada (Editor.js)
+                    </span>
+                {% endif %}
+            </td>
+            <td style="padding: 12px; font-family: monospace; color: #64748b;">/{{ post.slug }}</td>
+            <td style="padding: 12px; text-align: right; display: flex; justify-content: flex-end; gap: 8px;">
+                <!-- Acción principal: abre el editor correspondiente a su tipo -->
+                <a href="/admin/post-edit/{{ post.id }}"
+                   style="background: #2271b1; color: white; padding: 5px 10px; border-radius: 4px; text-decoration: none; font-size: 13px;">
+                    Editar
+                </a>
+
+                <!-- Acción secundaria: alternar entre Editor.js y Alpine Builder -->
+                {% if post.post_type == 'page' %}
+                    <a href="/admin/post-edit/{{ post.id }}?mode=editor"
+                       style="background: #f1f5f9; color: #334155; padding: 5px 10px; border-radius: 4px; text-decoration: none; font-size: 13px;">
+                        Editor.js
+                    </a>
+                {% else %}
+                    <a href="/admin/post-edit/{{ post.id }}?mode=builder"
+                       style="background: #eef2ff; color: #4338ca; padding: 5px 10px; border-radius: 4px; text-decoration: none; font-size: 13px;">
+                        Builder
+                    </a>
+                {% endif %}
+
+                <form method="POST" action="/admin/post-delete/{{ post.id }}" style="margin: 0;"
+                      onsubmit="return confirm('¿Eliminar permanentemente?');">
+                    <button type="submit" style="background: #fee2e2; color: #991b1b; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 13px;">
+                        Eliminar
+                    </button>
+                </form>
+            </td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="4" style="padding: 24px; text-align: center; color: #64748b;">
+                No hay entradas ni páginas todavía.
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
 {% endblock %}
